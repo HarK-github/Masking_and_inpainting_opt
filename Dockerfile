@@ -96,8 +96,6 @@ RUN echo 'server { \
 
 # Copy frontend files
 COPY index.html /usr/share/nginx/html/index.html
-COPY style.css /usr/share/nginx/html/style.css 2>/dev/null || echo "/* styles */" > /usr/share/nginx/html/style.css
-
 # Create startup script
 RUN echo '#!/bin/bash\n\
 # Start FastAPI backend on port 8000 in background\n\
