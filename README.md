@@ -1,12 +1,12 @@
 ---
-title: Masking And Inpainting Opt
-emoji: 📊
-colorFrom: green
-colorTo: green
+title: AI Image Segmentation
+emoji: 🖼️
+colorFrom: purple
+colorTo: indigo
 sdk: docker
-pinned: false
-license: mit
-short_description: Masking ,segmenting and inpainting on cpu
+app_port: 7860
 ---
 
-Check out the configuration reference at https://huggingface.co/docs/hub/spaces-config-reference
+# AI Image Segmentation Studio
+
+Remove unwanted objects from images with a single click.

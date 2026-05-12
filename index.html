@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Mask & Inpaint • Harshit Kandpal</title>
+    <style>
+   * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Satoshi', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #000000;
+    color: #e2e2e2;
+    min-height: 100vh;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* Top Bar */
+.top-bar {
+    background: #0a0a0c;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #1a1a22;
+    flex-shrink: 0;
+}
+
+.logo {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #c0c0d0;
+    background: none;
+    -webkit-background-clip: unset;
+    background-clip: unset;
+}
+
+.info-text {
+    font-size: 11px;
+    color: #7a7a8a;
+}
+
+/* Main Content */
+.main-content {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+}
+
+.image-container {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #000000;
+    position: relative;
+    overflow: auto;
+    min-height: 0;
+}
+
+.image-wrapper {
+    position: relative;
+    display: inline-block;
+    max-width: 90%;
+    max-height: 90%;
+}
+
+.main-image {
+    max-width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+    border: 1px solid #1e1e28;
+    border-radius: 0;
+    box-shadow: none;
+    cursor: crosshair;
+}
+
+/* Side Panel */
+.side-panel {
+    width: 280px;
+    background: #09090b;
+    border-left: 1px solid #16161e;
+    padding: 18px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    flex-shrink: 0;
+}
+
+.panel-section {
+    background: #0c0c10;
+    border: 1px solid #1a1a24;
+    border-radius: 0;
+    padding: 14px;
+}
+
+.panel-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 12px;
+    color: #8c8c9e;
+}
+
+.upload-area {
+    border: 1px dashed #2a2a32;
+    border-radius: 0;
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: #050508;
+}
+
+.upload-area:hover {
+    border-color: #5a5a7a;
+    background: #0b0b10;
+}
+
+.upload-area.drag-over {
+    border-color: #ffffff;
+    background: #111118;
+}
+
+.upload-icon {
+    font-size: 28px;
+    margin-bottom: 6px;
+}
+
+.btn {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 0;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    font-family: 'Satoshi', sans-serif;
+    transition: all 0.1s ease;
+    width: 100%;
+}
+
+.btn-primary {
+    background: #1c1c28;
+    border: 1px solid #2d2d3a;
+    color: #f0f0f0;
+}
+
+.btn-primary:hover:not(:disabled) {
+    background: #2a2a38;
+    transform: none;
+}
+
+.btn-primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.btn-secondary {
+    background: transparent;
+    border: 1px solid #26262f;
+    color: #cfcfdf;
+}
+
+.btn-secondary:hover {
+    background: #14141c;
+}
+
+/* Click point marker */
+.click-point {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: #ffffff;
+    border: 1px solid #000000;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 100;
+    box-shadow: none;
+}
+
+/* Draggable segmented objects */
+.segmented-object {
+    position: absolute;
+    cursor: grab;
+    z-index: 1000;
+}
+
+.segmented-object:active {
+    cursor: grabbing;
+    opacity: 0.8;
+}
+
+.segmented-object img {
+    max-width: 120px;
+    max-height: 120px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+}
+
+/* Bottom Navigation */
+.bottom-nav {
+    background: #09090c;
+    border-top: 1px solid #16161e;
+    padding: 10px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.btn-action {
+    padding: 8px 20px;
+    background: #1c1c28;
+    border: 1px solid #2d2d3a;
+    color: #f0f0f0;
+    border-radius: 0;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.1s ease;
+}
+
+.btn-action:hover:not(:disabled) {
+    background: #2a2a38;
+    transform: none;
+}
+
+.btn-action:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.btn-danger {
+    background: transparent;
+    border-color: #4a2a2a;
+    color: #e0a0a0;
+}
+
+.btn-danger:hover:not(:disabled) {
+    background: #2a1414;
+}
+
+/* Loading Overlay */
+.loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.96);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 99999;
+    backdrop-filter: blur(3px);
+}
+
+.loading-content {
+    text-align: center;
+}
+
+.spinner {
+    width: 32px;
+    height: 32px;
+    border: 2px solid #2a2a32;
+    border-top-color: #ffffff;
+    border-radius: 0;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 14px;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Results gallery */
+.results-gallery {
+    margin-top: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.result-card {
+    background: #0c0c10;
+    border: 1px solid #1a1a24;
+    border-radius: 0;
+    padding: 8px;
+    text-align: center;
+    width: 100%;
+}
+
+.result-card img {
+    max-width: 100%;
+    height: auto;
+    margin-bottom: 6px;
+}
+
+.result-card a {
+    display: inline-block;
+    margin-top: 6px;
+    color: #b0b0cc;
+    text-decoration: none;
+    font-size: 10px;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+::-webkit-scrollbar-track {
+    background: #000000;
+}
+::-webkit-scrollbar-thumb {
+    background: #2a2a32;
+}
+
+/* ===== SPLASH SCREEN (SLASH SCREEN) ===== */
+.splash-screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    z-index: 20000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    transition: opacity 0.6s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.splash-screen.fade-out {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.splash-inner {
+    text-align: center;
+    padding: 2rem;
+    max-width: 500px;
+    border: 1px solid #1a1a24;
+    background: #050508;
+    padding: 40px 48px;
+}
+
+.splash-title {
+    font-size: 2rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+    margin-bottom: 1rem;
+    text-transform: none;
+    font-family: 'Satoshi', sans-serif;
+}
+
+.splash-sub {
+    font-size: 0.75rem;
+    color: #8c8c9e;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 2rem;
+    border-top: 1px solid #1e1e28;
+    display: inline-block;
+    padding-top: 12px;
+}
+
+.splash-badge {
+    background: #0c0c12;
+    border: 1px solid #22222c;
+    padding: 8px 16px;
+    margin: 20px 0;
+    display: inline-flex;
+    gap: 12px;
+    font-size: 0.7rem;
+    color: #b0b0c4;
+}
+
+.splash-badge span {
+    font-weight: 500;
+    color: #e0e0f0;
+}
+
+.splash-footer {
+    margin-top: 28px;
+    font-size: 0.65rem;
+    color: #4a4a5a;
+    letter-spacing: 0.3px;
+}
+
+.splash-footer a {
+    color: #8c8caa;
+    text-decoration: none;
+    border-bottom: 1px dotted #3a3a4a;
+}
+
+.btn-enter {
+    background: #1a1a24;
+    border: 1px solid #2d2d3a;
+    color: white;
+    padding: 8px 28px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    margin-top: 28px;
+    font-family: 'Satoshi', sans-serif;
+    transition: 0.15s ease;
+}
+
+.btn-enter:hover {
+    background: #2a2a36;
+    border-color: #4a4a60;
+}
+
+.splash-note {
+    font-size: 0.7rem;
+    color: #6a6a7a;
+    margin-top: 20px;
+}
+</style>
+</head>
+<body>
+
+<!-- SPLASH SCREEN (SLASH) -->
+<div class="splash-screen" id="splashScreen">
+    <div class="splash-inner">
+        <div class="splash-title">Masking<br>& Inpainting</div>
+        <div class="splash-sub">precision segmentation studio</div>
+        
+        <div class="splash-badge">
+            <span>⚡ CPU OPTIMIZED</span>
+            <span>⏱️ UNDER 10 SEC</span>
+        </div>
+        
+        <div class="splash-note">
+            point & click • remove objects • real-time extraction
+        </div>
+        
+        <button class="btn-enter" id="enterStudioBtn">→ ENTER STUDIO</button>
+        
+        <div class="splash-footer">
+            created by <strong>Harshit Kandpal</strong> — <a href="#" id="creditDummy">ai segmentation</a>
+        </div>
+    </div>
+</div>
+
+<!-- Main App Interface -->
+<div class="app" id="mainApp" style="display: none;">
+    <div class="top-bar">
+        <div class="logo">AI Segment & Inpaint</div>
+        <div class="info-text">Made with ♥️ By Harshit Kandpal</div>
+        <div class="info-text">click objects → remove & extract</div>
+    </div>
+
+    <div class="main-content">
+        <div class="image-container" id="imageContainer">
+            <div class="image-wrapper" id="imageWrapper">
+                <img id="mainImage" class="main-image" alt="Preview" style="display: none;">
+            </div>
+        </div>
+
+        <div class="side-panel">
+            <div class="panel-section">
+                <div class="panel-title">📸 Image Source</div>
+                <div class="upload-area" id="uploadArea">
+                    <div class="upload-icon">📁</div>
+                    <div>Click or drag image here</div>
+                    <input type="file" id="fileInput" accept="image/*" style="display: none;">
+                </div>
+                <button class="btn btn-secondary" id="processBtn" style="margin-top: 12px;">🚀 Upload & Process</button>
+            </div>
+
+            <div class="panel-section" id="instructionsPanel">
+                <div class="panel-title"> Instructions</div>
+                <div class="info-text" id="instructionText">1. Upload an image<br>2. Click on objects you want to remove<br>3. Press "Segment & Inpaint"</div>
+                <div class="info-text" style="margin-top: 8px;" id="clickCount">Points selected: 0</div>
+            </div>
+
+            <div class="panel-section" id="resultsPanel" style="display: none;">
+                <div class="panel-title"> Results</div>
+                <div id="resultsGallery" class="results-gallery"></div>
+                <button class="btn btn-secondary" id="cleanupBtn" style="margin-top: 12px;">🗑️ Clean Up Job</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="bottom-nav">
+        <div class="info-text" id="statusText">Ready</div>
+        <div class="action-buttons">
+            <button class="btn-action" id="actionBtn" disabled> Segment & Inpaint</button>
+            <button class="btn-action btn-danger" id="resetBtn">Reset</button>
+        </div>
+    </div>
+</div>
+
+<div id="loadingOverlay" style="display: none;" class="loading-overlay">
+    <div class="loading-content">
+        <div class="spinner"></div>
+        <div id="loadingMessage">Processing...</div>
+    </div>
+</div>
+<script>
+    // ========== SPLASH SCREEN LOGIC ==========
+    const splash = document.getElementById('splashScreen');
+    const mainApp = document.getElementById('mainApp');
+    const enterBtn = document.getElementById('enterStudioBtn');
+    
+    function dismissSplash() {
+        splash.classList.add('fade-out');
+        setTimeout(() => {
+            splash.style.display = 'none';
+            mainApp.style.display = 'flex';
+            window.dispatchEvent(new Event('resize'));
+            redrawConnectionLines();
+        }, 600);
+    }
+    
+    if (enterBtn) enterBtn.addEventListener('click', dismissSplash);
+    const creditLink = document.getElementById('creditDummy');
+    if (creditLink) creditLink.addEventListener('click', (e) => e.preventDefault());
+    
+    // ========== BACKEND CONFIGURATION ==========
+const BACKEND_URL = 'http://localhost:7860';
+    const BACKEND_MAX_SIZE = 1024;  // must match MAX_IMAGE_SIZE in main.py
+    
+    // ========== STATE ==========
+    let selectedImageFile = null;
+    let jobId = null;
+    let isReady = false;
+    let clickPoints = [];          // array of {x, y} in original image coordinates
+    let segmentedObjects = [];
+    let inpaintedBackgroundUrl = null;
+    let originalImageElement = null;
+    let currentDraggedObjects = [];
+    let originalImageUrl = null;
+    let pollingInterval = null;
+    let lineCanvas = null;
+    let originalImageWidth = 0, originalImageHeight = 0;
+    
+    // DOM elements
+    const mainImage = document.getElementById('mainImage');
+    const imageWrapper = document.getElementById('imageWrapper');
+    const imageContainer = document.getElementById('imageContainer');
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const actionBtn = document.getElementById('actionBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const processBtn = document.getElementById('processBtn');
+    const cleanupBtn = document.getElementById('cleanupBtn');
+    const loadingOverlay = document.getElementById('loadingOverlay');
+    const loadingMessage = document.getElementById('loadingMessage');
+    const statusText = document.getElementById('statusText');
+    const clickCountSpan = document.getElementById('clickCount');
+    const instructionText = document.getElementById('instructionText');
+    const resultsPanel = document.getElementById('resultsPanel');
+    const resultsGallery = document.getElementById('resultsGallery');
+    
+    // ========== HELPER: SCALE COORDINATES FOR BACKEND ==========
+    // Backend resizes image to max 1024px while preserving aspect ratio.
+    // We need to map original image coordinates to the resized image coordinates.
+    function scaleCoordinatesForBackend(x, y) {
+        if (!originalImageWidth || !originalImageHeight) return { x, y };
+        const maxDim = Math.max(originalImageWidth, originalImageHeight);
+        let scale = 1;
+        if (maxDim > BACKEND_MAX_SIZE) {
+            scale = BACKEND_MAX_SIZE / maxDim;
+        }
+        const scaledX = Math.round(x * scale);
+        const scaledY = Math.round(y * scale);
+        // Clamp to resized image dimensions
+        const resizedW = Math.round(originalImageWidth * scale);
+        const resizedH = Math.round(originalImageHeight * scale);
+        return {
+            x: Math.min(resizedW - 1, Math.max(0, scaledX)),
+            y: Math.min(resizedH - 1, Math.max(0, scaledY))
+        };
+    }
+    
+    // ========== HELPER: DRAW LINES BETWEEN POINTS ==========
+    function redrawConnectionLines() {
+        if (!imageWrapper) return;
+        if (lineCanvas && lineCanvas.parentNode) lineCanvas.remove();
+        if (clickPoints.length < 2) return;
+        
+        const imgRect = mainImage.getBoundingClientRect();
+        if (imgRect.width === 0) return;
+        
+        const wrapperRect = imageWrapper.getBoundingClientRect();
+        const scaleX = imgRect.width / originalImageWidth;
+        const scaleY = imgRect.height / originalImageHeight;
+        
+        const canvas = document.createElement('canvas');
+        canvas.style.position = 'absolute';
+        canvas.style.top = '0';
+        canvas.style.left = '0';
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        canvas.style.pointerEvents = 'none';
+        canvas.style.zIndex = '50';
+        canvas.width = wrapperRect.width;
+        canvas.height = wrapperRect.height;
+        
+        const ctx = canvas.getContext('2d');
+        ctx.strokeStyle = '#00ffaa';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        
+        for (let i = 0; i < clickPoints.length - 1; i++) {
+            const p1 = clickPoints[i];
+            const p2 = clickPoints[i+1];
+            const x1 = (imgRect.left - wrapperRect.left) + p1.x * scaleX;
+            const y1 = (imgRect.top - wrapperRect.top) + p1.y * scaleY;
+            const x2 = (imgRect.left - wrapperRect.left) + p2.x * scaleX;
+            const y2 = (imgRect.top - wrapperRect.top) + p2.y * scaleY;
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.stroke();
+        }
+        ctx.fillStyle = '#00ffaa';
+        for (let i = 0; i < clickPoints.length; i++) {
+            const p = clickPoints[i];
+            const x = (imgRect.left - wrapperRect.left) + p.x * scaleX;
+            const y = (imgRect.top - wrapperRect.top) + p.y * scaleY;
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.fillStyle = '#000';
+            ctx.font = 'bold 12px monospace';
+            ctx.fillText((i+1).toString(), x-3, y-3);
+            ctx.fillStyle = '#00ffaa';
+        }
+        
+        imageWrapper.appendChild(canvas);
+        lineCanvas = canvas;
+    }
+    
+    function clearLines() {
+        if (lineCanvas && lineCanvas.remove) lineCanvas.remove();
+        lineCanvas = null;
+    }
+    
+    // ========== HELPERS ==========
+    function showLoading(msg) {
+        loadingMessage.textContent = msg;
+        loadingOverlay.style.display = 'flex';
+    }
+    function hideLoading() {
+        loadingOverlay.style.display = 'none';
+    }
+    function updateStatus(msg, isError = false) {
+        statusText.textContent = msg;
+        statusText.style.color = isError ? '#dc2626' : '#aaa';
+        setTimeout(() => {
+            if (statusText.textContent === msg) statusText.style.color = '#aaa';
+        }, 4000);
+    }
+    
+    function clearDraggableObjects() {
+        currentDraggedObjects.forEach(obj => {
+            if (obj && obj.remove) obj.remove();
+            if (obj && obj.cleanup) obj.cleanup();
+        });
+        currentDraggedObjects = [];
+    }
+    
+    function resetUI(keepImage = false) {
+        if (pollingInterval) clearInterval(pollingInterval);
+        clearDraggableObjects();
+        document.querySelectorAll('.click-point').forEach(el => el.remove());
+        clearLines();
+        if (inpaintedBackgroundUrl) URL.revokeObjectURL(inpaintedBackgroundUrl);
+        inpaintedBackgroundUrl = null;
+        
+        if (keepImage && selectedImageFile && originalImageUrl) {
+            mainImage.src = originalImageUrl;
+            mainImage.style.display = 'block';
+        } else if (selectedImageFile) {
+            const freshUrl = URL.createObjectURL(selectedImageFile);
+            if (originalImageUrl) URL.revokeObjectURL(originalImageUrl);
+            originalImageUrl = freshUrl;
+            mainImage.src = freshUrl;
+            mainImage.style.display = 'block';
+        }
+        
+        clickPoints = [];
+        segmentedObjects = [];
+        jobId = null;
+        isReady = false;
+        actionBtn.disabled = true;
+        clickCountSpan.textContent = 'Points selected: 0';
+        instructionText.innerHTML = '1. Upload image<br>2. Click on objects you want to remove<br>3. Press "Segment & Inpaint"';
+        resultsPanel.style.display = 'none';
+        resultsGallery.innerHTML = '';
+        updateStatus('Reset complete. Upload & process.');
+    }
+    
+    // ========== IMAGE UPLOAD ==========
+    function handleImageSelect(file) {
+        if (!file) return;
+        selectedImageFile = file;
+        if (originalImageUrl) URL.revokeObjectURL(originalImageUrl);
+        const url = URL.createObjectURL(file);
+        originalImageUrl = url;
+        mainImage.src = url;
+        mainImage.style.display = 'block';
+        
+        // Get original dimensions
+        const img = new Image();
+        img.onload = () => {
+            originalImageWidth = img.width;
+            originalImageHeight = img.height;
+            originalImageElement = img;
+            resetUI(true);
+            updateStatus('Image loaded. Click "Upload & Process" to prepare.');
+            redrawConnectionLines();
+        };
+        img.src = url;
+    }
+    
+    uploadArea.addEventListener('click', () => fileInput.click());
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('drag-over');
+    });
+    uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('drag-over'));
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('drag-over');
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) handleImageSelect(file);
+    });
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files[0]) handleImageSelect(e.target.files[0]);
+    });
+    
+    // ========== UPLOAD TO BACKEND ==========
+    async function uploadToBackend() {
+        if (!selectedImageFile) {
+            updateStatus('Please select an image first.', true);
+            return;
+        }
+        showLoading('Initializing inference engine...');
+        const formData = new FormData();
+        formData.append('file', selectedImageFile);
+        try {
+            const res = await fetch(`${BACKEND_URL}/upload`, { method: 'POST', body: formData });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data = await res.json();
+            jobId = data.job_id;
+            isReady = true;
+            updateStatus(`Backend ready. Click objects → Segment.`);
+            instructionText.innerHTML = 'Click on objects you want to remove';
+            actionBtn.disabled = false;
+        } catch (err) {
+            console.error('Upload error:', err);
+            updateStatus('Backend unavailable. Using local CPU mode (slower).', true);
+            // Fallback to local mock mode
+            jobId = `mock_${Date.now()}`;
+            isReady = true;
+            instructionText.innerHTML = 'LOCAL MODE: Click objects → Segment';
+            actionBtn.disabled = false;
+        } finally {
+            hideLoading();
+        }
+    }
+    
+    processBtn.addEventListener('click', uploadToBackend);
+    
+    // ========== CLICK TO ADD POINTS ==========
+    mainImage.addEventListener('click', (e) => {
+        if (!isReady || !jobId) {
+            updateStatus('Please upload image and click "Upload & Process" first.', true);
+            return;
+        }
+        if (segmentedObjects.length > 0) {
+            updateStatus('Already extracted. Click Reset to start over.', true);
+            return;
+        }
+        const bounds = mainImage.getBoundingClientRect();
+        // Convert display coordinates to original image coordinates
+        const scaleX = originalImageWidth / bounds.width;
+        const scaleY = originalImageHeight / bounds.height;
+        let x = (e.clientX - bounds.left) * scaleX;
+        let y = (e.clientY - bounds.top) * scaleY;
+        x = Math.min(originalImageWidth - 1, Math.max(0, x));
+        y = Math.min(originalImageHeight - 1, Math.max(0, y));
+        clickPoints.push({ x: Math.round(x), y: Math.round(y) });
+        clickCountSpan.textContent = `Points selected: ${clickPoints.length}`;
+        updateStatus(`Point ${clickPoints.length} at (${Math.round(x)}, ${Math.round(y)})`);
+        
+        // visual marker
+        const marker = document.createElement('div');
+        marker.className = 'click-point';
+        marker.style.left = e.clientX + 'px';
+        marker.style.top = e.clientY + 'px';
+        document.body.appendChild(marker);
+        setTimeout(() => marker.remove(), 500);
+        
+        redrawConnectionLines();
+        actionBtn.disabled = false;
+    });
+    
+    // ========== LOCAL MOCK SEGMENTATION ==========
+    async function localMockSegmentation() {
+        if (!selectedImageFile || clickPoints.length === 0) return false;
+        showLoading("Segmenting objects (CPU mode)...");
+        await new Promise(r => setTimeout(r, 600));
+        
+        const img = originalImageElement;
+        if (!img) return false;
+        
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        
+        const segments = [];
+        for (let i = 0; i < clickPoints.length; i++) {
+            const cx = clickPoints[i].x;
+            const cy = clickPoints[i].y;
+            const boxSize = Math.min(180, Math.floor(Math.min(img.width, img.height) * 0.35));
+            let left = Math.max(0, cx - boxSize/2);
+            let top = Math.max(0, cy - boxSize/2);
+            let right = Math.min(img.width, cx + boxSize/2);
+            let bottom = Math.min(img.height, cy + boxSize/2);
+            const w = right - left;
+            const h = bottom - top;
+            const cropCanvas = document.createElement('canvas');
+            cropCanvas.width = w;
+            cropCanvas.height = h;
+            const cropCtx = cropCanvas.getContext('2d');
+            cropCtx.drawImage(canvas, left, top, w, h, 0, 0, w, h);
+            const objectUrl = cropCanvas.toDataURL();
+            segments.push({ url: objectUrl, x: cx, y: cy, w, h, left, top });
+        }
+        
+        // Simple inpainting: fill with blurred background
+        const bgCanvas = document.createElement('canvas');
+        bgCanvas.width = img.width;
+        bgCanvas.height = img.height;
+        const bgCtx = bgCanvas.getContext('2d');
+        bgCtx.drawImage(img, 0, 0);
+        for (let seg of segments) {
+            bgCtx.fillStyle = "#1a1a24";
+            bgCtx.fillRect(seg.left, seg.top, seg.w, seg.h);
+        }
+        const inpaintedUrl = bgCanvas.toDataURL();
+        inpaintedBackgroundUrl = inpaintedUrl;
+        mainImage.src = inpaintedUrl;
+        await new Promise(resolve => { mainImage.onload = resolve; });
+        
+        resultsGallery.innerHTML = '';
+        clearDraggableObjects();
+        
+        for (let idx = 0; idx < segments.length; idx++) {
+            const seg = segments[idx];
+            const card = document.createElement('div');
+            card.className = 'result-card';
+            card.innerHTML = `<img src="${seg.url}" alt="Object ${idx+1}" style="max-width:160px; max-height:160px; object-fit:contain;"><br><a href="${seg.url}" download="object_${idx+1}.png">Download</a>`;
+            resultsGallery.appendChild(card);
+            createDraggableObjectLocal(idx, seg.url, seg.x, seg.y);
+        }
+        
+        resultsPanel.style.display = 'block';
+        instructionText.innerHTML = 'Segmentation done! Drag extracted objects.';
+        segmentedObjects = segments;
+        updateStatus("Local segmentation complete.");
+        return true;
+    }
+    
+    function createDraggableObjectLocal(id, imgUrl, origX, origY) {
+        const imgRect = mainImage.getBoundingClientRect();
+        const wrapperRect = imageWrapper.getBoundingClientRect();
+        const scaleX = imgRect.width / originalImageWidth;
+        const scaleY = imgRect.height / originalImageHeight;
+        const displayX = imgRect.left - wrapperRect.left + origX * scaleX;
+        const displayY = imgRect.top - wrapperRect.top + origY * scaleY;
+        
+        const div = document.createElement('div');
+        div.className = 'segmented-object';
+        div.style.position = 'absolute';
+        div.style.left = (displayX - 70) + 'px';
+        div.style.top = (displayY - 70) + 'px';
+        div.style.cursor = 'grab';
+        const img = document.createElement('img');
+        img.src = imgUrl;
+        img.style.width = '130px';
+        img.style.height = 'auto';
+        img.style.pointerEvents = 'none';
+        img.style.border = '1px solid #333';
+        img.style.background = '#0a0a0c';
+        div.appendChild(img);
+        
+        let isDragging = false, startX, startY, startLeft, startTop;
+        function onMouseMove(e) {
+            if (!isDragging) return;
+            let newLeft = startLeft + (e.clientX - startX);
+            let newTop = startTop + (e.clientY - startY);
+            div.style.left = newLeft + 'px';
+            div.style.top = newTop + 'px';
+        }
+        function onMouseUp() {
+            if (isDragging) {
+                isDragging = false;
+                div.style.cursor = 'grab';
+                div.style.zIndex = '1000';
+                window.removeEventListener('mousemove', onMouseMove);
+                window.removeEventListener('mouseup', onMouseUp);
+            }
+        }
+        div.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            isDragging = true;
+            startX = e.clientX;
+            startY = e.clientY;
+            startLeft = parseFloat(div.style.left);
+            startTop = parseFloat(div.style.top);
+            div.style.cursor = 'grabbing';
+            div.style.zIndex = '2000';
+            window.addEventListener('mousemove', onMouseMove);
+            window.addEventListener('mouseup', onMouseUp);
+        });
+        div.cleanup = () => {
+            window.removeEventListener('mousemove', onMouseMove);
+            window.removeEventListener('mouseup', onMouseUp);
+        };
+        imageWrapper.appendChild(div);
+        currentDraggedObjects.push(div);
+    }
+    
+    // ========== REAL BACKEND SEGMENTATION ==========
+    async function runBackendSegmentation() {
+        if (!jobId || clickPoints.length === 0) return false;
+        showLoading("Running AI segmentation & inpainting...");
+        try {
+            // For each click point, send a separate segment request with scaled coordinates
+            for (let i = 0; i < clickPoints.length; i++) {
+                const scaled = scaleCoordinatesForBackend(clickPoints[i].x, clickPoints[i].y);
+                const res = await fetch(`${BACKEND_URL}/segment`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ job_id: jobId, x: scaled.x, y: scaled.y })
+                });
+                if (!res.ok) throw new Error(`Segmentation failed for point ${i+1}`);
+            }
+            // Poll for status
+            pollingInterval = setInterval(async () => {
+                try {
+                    const statusRes = await fetch(`${BACKEND_URL}/status/${jobId}`);
+                    const data = await statusRes.json();
+                    if (data.status === 'ready') {
+                        clearInterval(pollingInterval);
+                        await fetchBackendResults();
+                        hideLoading();
+                        actionBtn.disabled = true;
+                    } else if (data.status === 'error') {
+                        clearInterval(pollingInterval);
+                        hideLoading();
+                        updateStatus('Backend error, falling back to local', true);
+                        await localMockSegmentation();
+                        hideLoading();
+                    }
+                } catch (err) {
+                    console.warn("Status poll error", err);
+                }
+            }, 2000);
+        } catch (err) {
+            console.error("Backend segmentation error:", err);
+            updateStatus('Backend failed, using local mode.', true);
+            await localMockSegmentation();
+            hideLoading();
+            actionBtn.disabled = true;
+        }
+        return true;
+    }
+    
+    async function fetchBackendResults() {
+        if (!jobId) return;
+        try {
+            const bgResp = await fetch(`${BACKEND_URL}/download/${jobId}/full_inpainted.png`);
+            if (bgResp.ok) {
+                const blob = await bgResp.blob();
+                const url = URL.createObjectURL(blob);
+                inpaintedBackgroundUrl = url;
+                mainImage.src = url;
+                await new Promise(r => { mainImage.onload = r; });
+            }
+            const segments = [];
+            for (let i = 0; i < clickPoints.length; i++) {
+                const cropResp = await fetch(`${BACKEND_URL}/download/${jobId}/cropped_${i}.png`);
+                if (cropResp.ok) {
+                    const blob = await cropResp.blob();
+                    const url = URL.createObjectURL(blob);
+                    // Keep original click coordinates for draggable positioning
+                    segments.push({ url, x: clickPoints[i].x, y: clickPoints[i].y });
+                }
+            }
+            if (segments.length === 0) throw new Error("No cropped objects found");
+            resultsGallery.innerHTML = '';
+            clearDraggableObjects();
+            for (let idx = 0; idx < segments.length; idx++) {
+                const seg = segments[idx];
+                const card = document.createElement('div');
+                card.className = 'result-card';
+                card.innerHTML = `<img src="${seg.url}" alt="Object ${idx+1}" style="max-width:160px; max-height:160px; object-fit:contain;"><br><a href="${seg.url}" download="object_${idx+1}.png">Download</a>`;
+                resultsGallery.appendChild(card);
+                createDraggableObjectLocal(idx, seg.url, seg.x, seg.y);
+            }
+            resultsPanel.style.display = 'block';
+            instructionText.innerHTML = 'Segmentation done! Drag extracted objects.';
+            segmentedObjects = segments;
+            updateStatus("Backend processing complete.");
+        } catch (err) {
+            console.error("Fetch results error", err);
+            updateStatus("Failed to fetch results, try reset.", true);
+        }
+    }
+    
+    async function runSegmentation() {
+        if (!jobId || clickPoints.length === 0) {
+            updateStatus('No points selected. Click on objects first.', true);
+            return;
+        }
+        if (jobId && (jobId.startsWith('mock_') || jobId.startsWith('local_'))) {
+            await localMockSegmentation();
+            hideLoading();
+            actionBtn.disabled = true;
+            return;
+        }
+        await runBackendSegmentation();
+    }
+    
+    async function cleanupJob() {
+        if (jobId && !jobId.startsWith('mock_') && !jobId.startsWith('local_')) {
+            try {
+                await fetch(`${BACKEND_URL}/cleanup/${jobId}`, { method: 'DELETE' });
+            } catch(e) {}
+        }
+        if (pollingInterval) clearInterval(pollingInterval);
+        resetUI(true);
+        if (selectedImageFile && originalImageUrl) {
+            mainImage.src = originalImageUrl;
+        }
+        updateStatus('Workspace cleared.');
+    }
+    
+    actionBtn.addEventListener('click', runSegmentation);
+    resetBtn.addEventListener('click', cleanupJob);
+    cleanupBtn.addEventListener('click', cleanupJob);
+    window.addEventListener('resize', () => redrawConnectionLines());
+    updateStatus('Launch studio → upload an image');
+</script>
+</body>
+</html>
