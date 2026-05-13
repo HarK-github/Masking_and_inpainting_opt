@@ -223,6 +223,26 @@ body {
     justify-content: space-between;
     align-items: center;
     flex-shrink: 0;
+    gap: 16px;
+}
+
+.progress-container {
+    flex: 1;
+    margin-right: 16px;
+}
+
+.progress-bar-bg {
+    flex: 1;
+    height: 4px;
+    background: #1a1a24;
+    border-radius: 0;
+}
+
+.progress-bar-fill {
+    width: 0%;
+    height: 100%;
+    background: #ffffff;
+    transition: width 0.2s ease;
 }
 
 .action-buttons {
@@ -511,7 +531,14 @@ body {
     </div>
 
     <div class="bottom-nav">
-        <div class="info-text" id="statusText">Ready</div>
+        <div class="progress-container" style="flex:1; margin-right:16px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="flex:1; height:4px; background:#1a1a24; border-radius:0;">
+                    <div id="progressBarFill" style="width:0%; height:100%; background:#ffffff; transition:width 0.2s ease;"></div>
+                </div>
+                <span id="progressPercent" style="font-size:11px; color:#aaa; min-width:40px;">0%</span>
+            </div>
+        </div>
         <div class="action-buttons">
             <button class="btn-action" id="actionBtn" disabled> Segment & Inpaint</button>
             <button class="btn-action btn-danger" id="resetBtn">Reset</button>
@@ -546,7 +573,7 @@ body {
     if (creditLink) creditLink.addEventListener('click', (e) => e.preventDefault());
     
     // ========== BACKEND CONFIGURATION ==========
-const BACKEND_URL = '';
+    const BACKEND_URL = '';
     const BACKEND_MAX_SIZE = 1024;  // must match MAX_IMAGE_SIZE in main.py
     
     // ========== STATE ==========
@@ -581,9 +608,16 @@ const BACKEND_URL = '';
     const resultsPanel = document.getElementById('resultsPanel');
     const resultsGallery = document.getElementById('resultsGallery');
     
+    // Progress bar elements
+    const progressBarFill = document.getElementById('progressBarFill');
+    const progressPercent = document.getElementById('progressPercent');
+    
+    function updateProgress(percent) {
+        if (progressBarFill) progressBarFill.style.width = percent + '%';
+        if (progressPercent) progressPercent.innerText = percent + '%';
+    }
+    
     // ========== HELPER: SCALE COORDINATES FOR BACKEND ==========
-    // Backend resizes image to max 1024px while preserving aspect ratio.
-    // We need to map original image coordinates to the resized image coordinates.
     function scaleCoordinatesForBackend(x, y) {
         if (!originalImageWidth || !originalImageHeight) return { x, y };
         const maxDim = Math.max(originalImageWidth, originalImageHeight);
@@ -593,7 +627,6 @@ const BACKEND_URL = '';
         }
         const scaledX = Math.round(x * scale);
         const scaledY = Math.round(y * scale);
-        // Clamp to resized image dimensions
         const resizedW = Math.round(originalImageWidth * scale);
         const resizedH = Math.round(originalImageHeight * scale);
         return {
@@ -696,6 +729,7 @@ const BACKEND_URL = '';
         clearLines();
         if (inpaintedBackgroundUrl) URL.revokeObjectURL(inpaintedBackgroundUrl);
         inpaintedBackgroundUrl = null;
+        updateProgress(0);
         
         if (keepImage && selectedImageFile && originalImageUrl) {
             mainImage.src = originalImageUrl;
@@ -730,7 +764,6 @@ const BACKEND_URL = '';
         mainImage.src = url;
         mainImage.style.display = 'block';
         
-        // Get original dimensions
         const img = new Image();
         img.onload = () => {
             originalImageWidth = img.width;
@@ -780,7 +813,6 @@ const BACKEND_URL = '';
         } catch (err) {
             console.error('Upload error:', err);
             updateStatus('Backend unavailable. Using local CPU mode (slower).', true);
-            // Fallback to local mock mode
             jobId = `mock_${Date.now()}`;
             isReady = true;
             instructionText.innerHTML = 'LOCAL MODE: Click objects → Segment';
@@ -803,7 +835,6 @@ const BACKEND_URL = '';
             return;
         }
         const bounds = mainImage.getBoundingClientRect();
-        // Convert display coordinates to original image coordinates
         const scaleX = originalImageWidth / bounds.width;
         const scaleY = originalImageHeight / bounds.height;
         let x = (e.clientX - bounds.left) * scaleX;
@@ -814,7 +845,6 @@ const BACKEND_URL = '';
         clickCountSpan.textContent = `Points selected: ${clickPoints.length}`;
         updateStatus(`Point ${clickPoints.length} at (${Math.round(x)}, ${Math.round(y)})`);
         
-        // visual marker
         const marker = document.createElement('div');
         marker.className = 'click-point';
         marker.style.left = e.clientX + 'px';
@@ -861,7 +891,6 @@ const BACKEND_URL = '';
             segments.push({ url: objectUrl, x: cx, y: cy, w, h, left, top });
         }
         
-        // Simple inpainting: fill with blurred background
         const bgCanvas = document.createElement('canvas');
         bgCanvas.width = img.width;
         bgCanvas.height = img.height;
@@ -960,8 +989,8 @@ const BACKEND_URL = '';
     async function runBackendSegmentation() {
         if (!jobId || clickPoints.length === 0) return false;
         showLoading("Running AI segmentation & inpainting...");
+        updateProgress(0);
         try {
-            // For each click point, send a separate segment request with scaled coordinates
             for (let i = 0; i < clickPoints.length; i++) {
                 const scaled = scaleCoordinatesForBackend(clickPoints[i].x, clickPoints[i].y);
                 const res = await fetch(`${BACKEND_URL}/segment`, {
@@ -971,16 +1000,17 @@ const BACKEND_URL = '';
                 });
                 if (!res.ok) throw new Error(`Segmentation failed for point ${i+1}`);
             }
-            // Poll for status
             pollingInterval = setInterval(async () => {
                 try {
                     const statusRes = await fetch(`${BACKEND_URL}/status/${jobId}`);
                     const data = await statusRes.json();
+                    if (data.progress !== undefined) updateProgress(data.progress);
                     if (data.status === 'ready') {
                         clearInterval(pollingInterval);
                         await fetchBackendResults();
                         hideLoading();
                         actionBtn.disabled = true;
+                        updateProgress(100);
                     } else if (data.status === 'error') {
                         clearInterval(pollingInterval);
                         hideLoading();
@@ -1019,7 +1049,6 @@ const BACKEND_URL = '';
                 if (cropResp.ok) {
                     const blob = await cropResp.blob();
                     const url = URL.createObjectURL(blob);
-                    // Keep original click coordinates for draggable positioning
                     segments.push({ url, x: clickPoints[i].x, y: clickPoints[i].y });
                 }
             }
@@ -1069,6 +1098,7 @@ const BACKEND_URL = '';
         if (selectedImageFile && originalImageUrl) {
             mainImage.src = originalImageUrl;
         }
+        updateProgress(0);
         updateStatus('Workspace cleared.');
     }
     
