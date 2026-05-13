@@ -881,66 +881,68 @@ body {
     }
     
     function createDraggableObjectLocal(id, imgUrl, origX, origY) {
-        const imgRect = mainImage.getBoundingClientRect();
-        const wrapperRect = imageWrapper.getBoundingClientRect();
-        const scaleX = imgRect.width / originalImageWidth;
-        const scaleY = imgRect.height / originalImageHeight;
-        const displayX = imgRect.left - wrapperRect.left + origX * scaleX;
-        const displayY = imgRect.top - wrapperRect.top + origY * scaleY;
-        
-        const div = document.createElement('div');
-        div.className = 'segmented-object';
-        div.style.position = 'absolute';
-        div.style.left = (displayX - 70) + 'px';
-        div.style.top = (displayY - 70) + 'px';
-        div.style.cursor = 'grab';
-        const img = document.createElement('img');
-        img.src = imgUrl;
-        img.style.width = '130px';
-        img.style.height = 'auto';
-        img.style.pointerEvents = 'none';
-        img.style.border = '1px solid #333';
-        img.style.background = '#0a0a0c';
-        div.appendChild(img);
-        
-        let isDragging = false, startX, startY, startLeft, startTop;
-        function onMouseMove(e) {
-            if (!isDragging) return;
-            let newLeft = startLeft + (e.clientX - startX);
-            let newTop = startTop + (e.clientY - startY);
-            div.style.left = newLeft + 'px';
-            div.style.top = newTop + 'px';
-        }
-        function onMouseUp() {
-            if (isDragging) {
-                isDragging = false;
-                div.style.cursor = 'grab';
-                div.style.zIndex = '1000';
-                window.removeEventListener('mousemove', onMouseMove);
-                window.removeEventListener('mouseup', onMouseUp);
-            }
-        }
-        div.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            isDragging = true;
-            startX = e.clientX;
-            startY = e.clientY;
-            startLeft = parseFloat(div.style.left);
-            startTop = parseFloat(div.style.top);
-            div.style.cursor = 'grabbing';
-            div.style.zIndex = '2000';
-            window.addEventListener('mousemove', onMouseMove);
-            window.addEventListener('mouseup', onMouseUp);
-        });
-        div.cleanup = () => {
+    const imgRect = mainImage.getBoundingClientRect();
+    const wrapperRect = imageWrapper.getBoundingClientRect();
+    const scaleX = imgRect.width / originalImageWidth;
+    const scaleY = imgRect.height / originalImageHeight;
+    const displayX = imgRect.left - wrapperRect.left + origX * scaleX;
+    const displayY = imgRect.top - wrapperRect.top + origY * scaleY;
+
+    const div = document.createElement('div');
+    div.className = 'segmented-object';
+    div.style.position = 'absolute';
+    div.style.left = (displayX - 70) + 'px';
+    div.style.top = (displayY - 70) + 'px';
+    div.style.cursor = 'grab';
+    div.style.background = 'transparent';   // ← no background
+    div.style.border = 'none';              // ← no border
+
+    const img = document.createElement('img');
+    img.src = imgUrl;
+    img.style.width = '130px';
+    img.style.height = 'auto';
+    img.style.pointerEvents = 'none';
+    img.style.background = 'transparent';   // ← transparent background
+    img.style.border = 'none';              // ← no border
+    div.appendChild(img);
+
+    let isDragging = false, startX, startY, startLeft, startTop;
+    function onMouseMove(e) {
+        if (!isDragging) return;
+        let newLeft = startLeft + (e.clientX - startX);
+        let newTop = startTop + (e.clientY - startY);
+        div.style.left = newLeft + 'px';
+        div.style.top = newTop + 'px';
+    }
+    function onMouseUp() {
+        if (isDragging) {
+            isDragging = false;
+            div.style.cursor = 'grab';
+            div.style.zIndex = '1000';
             window.removeEventListener('mousemove', onMouseMove);
             window.removeEventListener('mouseup', onMouseUp);
-        };
-        imageWrapper.appendChild(div);
-        currentDraggedObjects.push(div);
+        }
     }
-    
+    div.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startLeft = parseFloat(div.style.left);
+        startTop = parseFloat(div.style.top);
+        div.style.cursor = 'grabbing';
+        div.style.zIndex = '2000';
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+    });
+    div.cleanup = () => {
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+    };
+    imageWrapper.appendChild(div);
+    currentDraggedObjects.push(div);
+}
     async function runBackendSegmentation() {
         if (!jobId || clickPoints.length === 0) return false;
         showLoading("Running AI segmentation & inpainting...");
