@@ -574,13 +574,13 @@ body {
     
     // ========== BACKEND CONFIGURATION ==========
     const BACKEND_URL = '';
-    const BACKEND_MAX_SIZE = 1024;  // must match MAX_IMAGE_SIZE in main.py
+    const BACKEND_MAX_SIZE = 1024;
     
     // ========== STATE ==========
     let selectedImageFile = null;
     let jobId = null;
     let isReady = false;
-    let clickPoints = [];          // array of {x, y} in original image coordinates
+    let clickPoints = [];
     let segmentedObjects = [];
     let inpaintedBackgroundUrl = null;
     let originalImageElement = null;
@@ -608,16 +608,6 @@ body {
     const resultsPanel = document.getElementById('resultsPanel');
     const resultsGallery = document.getElementById('resultsGallery');
     
-    // Progress bar elements
-    const progressBarFill = document.getElementById('progressBarFill');
-    const progressPercent = document.getElementById('progressPercent');
-    
-    function updateProgress(percent) {
-        if (progressBarFill) progressBarFill.style.width = percent + '%';
-        if (progressPercent) progressPercent.innerText = percent + '%';
-    }
-    
-    // ========== HELPER: SCALE COORDINATES FOR BACKEND ==========
     function scaleCoordinatesForBackend(x, y) {
         if (!originalImageWidth || !originalImageHeight) return { x, y };
         const maxDim = Math.max(originalImageWidth, originalImageHeight);
@@ -635,7 +625,6 @@ body {
         };
     }
     
-    // ========== HELPER: DRAW LINES BETWEEN POINTS ==========
     function redrawConnectionLines() {
         if (!imageWrapper) return;
         if (lineCanvas && lineCanvas.parentNode) lineCanvas.remove();
@@ -698,7 +687,6 @@ body {
         lineCanvas = null;
     }
     
-    // ========== HELPERS ==========
     function showLoading(msg) {
         loadingMessage.textContent = msg;
         loadingOverlay.style.display = 'flex';
@@ -729,7 +717,6 @@ body {
         clearLines();
         if (inpaintedBackgroundUrl) URL.revokeObjectURL(inpaintedBackgroundUrl);
         inpaintedBackgroundUrl = null;
-        updateProgress(0);
         
         if (keepImage && selectedImageFile && originalImageUrl) {
             mainImage.src = originalImageUrl;
@@ -754,7 +741,6 @@ body {
         updateStatus('Reset complete. Upload & process.');
     }
     
-    // ========== IMAGE UPLOAD ==========
     function handleImageSelect(file) {
         if (!file) return;
         selectedImageFile = file;
@@ -792,7 +778,6 @@ body {
         if (e.target.files[0]) handleImageSelect(e.target.files[0]);
     });
     
-    // ========== UPLOAD TO BACKEND ==========
     async function uploadToBackend() {
         if (!selectedImageFile) {
             updateStatus('Please select an image first.', true);
@@ -824,7 +809,6 @@ body {
     
     processBtn.addEventListener('click', uploadToBackend);
     
-    // ========== CLICK TO ADD POINTS ==========
     mainImage.addEventListener('click', (e) => {
         if (!isReady || !jobId) {
             updateStatus('Please upload image and click "Upload & Process" first.', true);
@@ -856,7 +840,6 @@ body {
         actionBtn.disabled = false;
     });
     
-    // ========== LOCAL MOCK SEGMENTATION ==========
     async function localMockSegmentation() {
         if (!selectedImageFile || clickPoints.length === 0) return false;
         showLoading("Segmenting objects (CPU mode)...");
@@ -985,11 +968,9 @@ body {
         currentDraggedObjects.push(div);
     }
     
-    // ========== REAL BACKEND SEGMENTATION ==========
     async function runBackendSegmentation() {
         if (!jobId || clickPoints.length === 0) return false;
         showLoading("Running AI segmentation & inpainting...");
-        updateProgress(0);
         try {
             for (let i = 0; i < clickPoints.length; i++) {
                 const scaled = scaleCoordinatesForBackend(clickPoints[i].x, clickPoints[i].y);
@@ -1004,13 +985,17 @@ body {
                 try {
                     const statusRes = await fetch(`${BACKEND_URL}/status/${jobId}`);
                     const data = await statusRes.json();
-                    if (data.progress !== undefined) updateProgress(data.progress);
+                    
+                    // ✅ PROGRESS PERCENTAGE – only change added here
+                    if (data.progress !== undefined) {
+                        loadingMessage.textContent = `Processing... ${data.progress}%`;
+                    }
+                    
                     if (data.status === 'ready') {
                         clearInterval(pollingInterval);
                         await fetchBackendResults();
                         hideLoading();
                         actionBtn.disabled = true;
-                        updateProgress(100);
                     } else if (data.status === 'error') {
                         clearInterval(pollingInterval);
                         hideLoading();
@@ -1098,7 +1083,6 @@ body {
         if (selectedImageFile && originalImageUrl) {
             mainImage.src = originalImageUrl;
         }
-        updateProgress(0);
         updateStatus('Workspace cleared.');
     }
     
