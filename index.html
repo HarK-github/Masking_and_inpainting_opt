@@ -223,26 +223,6 @@ body {
     justify-content: space-between;
     align-items: center;
     flex-shrink: 0;
-    gap: 16px;
-}
-
-.progress-container {
-    flex: 1;
-    margin-right: 16px;
-}
-
-.progress-bar-bg {
-    flex: 1;
-    height: 4px;
-    background: #1a1a24;
-    border-radius: 0;
-}
-
-.progress-bar-fill {
-    width: 0%;
-    height: 100%;
-    background: #ffffff;
-    transition: width 0.2s ease;
 }
 
 .action-buttons {
@@ -531,14 +511,7 @@ body {
     </div>
 
     <div class="bottom-nav">
-        <div class="progress-container" style="flex:1; margin-right:16px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <div style="flex:1; height:4px; background:#1a1a24; border-radius:0;">
-                    <div id="progressBarFill" style="width:0%; height:100%; background:#ffffff; transition:width 0.2s ease;"></div>
-                </div>
-                <span id="progressPercent" style="font-size:11px; color:#aaa; min-width:40px;">0%</span>
-            </div>
-        </div>
+        <div class="info-text" id="statusText">Ready</div>
         <div class="action-buttons">
             <button class="btn-action" id="actionBtn" disabled> Segment & Inpaint</button>
             <button class="btn-action btn-danger" id="resetBtn">Reset</button>
