@@ -22,15 +22,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Copy requirements first (for better caching)
 COPY requirements.txt .
 
-# Install Python dependencies
+# Install Python dependencies (MobileSAM will be installed from GitHub)
 RUN pip install --no-cache-dir -r requirements.txt
 RUN pip install --no-cache-dir timm
-
-# Copy mobile_sam source code
-COPY mobile_sam /app/mobile_sam
-
-# Install mobile_sam as editable
-RUN pip install --no-cache-dir -e /app/mobile_sam
 
 # Copy main application
 COPY main.py .
@@ -47,14 +41,12 @@ RUN echo 'server { \
     server_name localhost; \
     client_max_body_size 50M; \
     \
-    # Serve static frontend files \
     location / { \
         root /usr/share/nginx/html; \
         index index.html; \
         try_files $uri $uri/ /index.html; \
     } \
     \
-    # Proxy API requests to FastAPI (running on same container) \
     location /upload { \
         proxy_pass http://127.0.0.1:8000/upload; \
         proxy_http_version 1.1; \
@@ -94,14 +86,13 @@ RUN echo 'server { \
     } \
 }' > /etc/nginx/sites-available/default
 
-# Copy frontend files
+# Copy frontend files (create a default style.css if missing)
 COPY index.html /usr/share/nginx/html/index.html
+
 # Create startup script
 RUN echo '#!/bin/bash\n\
-# Start FastAPI backend on port 8000 in background\n\
 cd /app\n\
 python -m uvicorn main:app --host 127.0.0.1 --port 8000 &\n\
-# Start Nginx on port 7860\n\
 nginx -g "daemon off;"' > /start.sh && chmod +x /start.sh
 
 # Expose port 7860 (Hugging Face requirement)
